@@ -1,0 +1,2004 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Love Matrix Smooth Flow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #060609;
+      overflow: hidden;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      color: #fff;
+      touch-action: manipulation;
+    }
+
+    #bgMatrix {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      display: block;
+    }
+
+    /* === INTRO === */
+    #intro {
+      position: fixed; inset: 0;
+      z-index: 40;
+      background: #040406;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 1.05s cubic-bezier(.22,.61,.36,1), transform 1.05s cubic-bezier(.22,.61,.36,1), visibility 1.05s;
+    }
+    #intro.hide {
+      opacity: 0; transform: scale(1.04); visibility: hidden; pointer-events: none;
+    }
+    #introCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #skipIntro {
+      position: fixed; right: 16px; top: 16px; z-index: 45;
+      background: rgba(20, 12, 20, 0.78);
+      border: 1px solid rgba(255, 150, 205, 0.45);
+      color: #ffeaf4; padding: 7px 14px; border-radius: 999px;
+      font-size: 12px; cursor: pointer;
+    }
+    #musicToggle {
+      position: fixed;
+      left: 16px;
+      bottom: 18px;
+      z-index: 50;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border: 1px solid rgba(255, 165, 212, 0.38);
+      border-radius: 999px;
+      background: rgba(18, 14, 26, 0.82);
+      color: #ffe8f3;
+      font: 17px/1 'Be Vietnam Pro', system-ui, sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+    #musicToggle:hover { background: rgba(244, 114, 182, 0.25); }
+    #musicToggle.is-playing { box-shadow: 0 0 16px rgba(244, 114, 182, 0.55); }
+
+    #rotateNotice {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background: rgba(6, 6, 9, 0.98);
+      color: #fff3f8;
+      text-align: center;
+    }
+    .rotate-notice-content { max-width: 320px; }
+    .rotate-phone {
+      display: block;
+      margin-bottom: 20px;
+      color: #ff8ac5;
+      font-size: 64px;
+      line-height: 1;
+      animation: rotate-phone 1.8s ease-in-out infinite;
+    }
+    #rotateNotice h1 {
+      margin-bottom: 10px;
+      color: #ffacd6;
+      font-size: 22px;
+    }
+    #rotateNotice p { color: rgba(255, 243, 248, 0.78); font-size: 15px; line-height: 1.6; }
+    @keyframes rotate-phone {
+      0%, 20% { transform: rotate(0); }
+      55%, 85% { transform: rotate(-90deg); }
+      100% { transform: rotate(-90deg); }
+    }
+    @media (max-width: 767px) and (orientation: portrait) {
+      #rotateNotice { display: flex; }
+    }
+
+    /* === CHUYỂN CẢNH MƯỢT === */
+    .stage {
+      position: fixed; inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 32px;
+      opacity: 0;
+      transform: translateY(22px) scale(0.965);
+      filter: blur(8px);
+      visibility: hidden;
+      pointer-events: none;
+      transition:
+        opacity 0.65s cubic-bezier(.22,.61,.36,1),
+        transform 0.75s cubic-bezier(.22,.61,.36,1),
+        filter 0.65s ease,
+        visibility 0.75s;
+    }
+    .stage.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .flow-arrow {
+      position: fixed;
+      right: clamp(16px, 3vw, 32px);
+      bottom: clamp(16px, 3vw, 30px);
+      z-index: 30;
+      width: 44px;
+      height: 44px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 175, 220, 0.45);
+      background: rgba(18, 12, 24, 0.72);
+      color: #ffe8f4;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      transition: transform 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+    }
+    .flow-arrow:hover {
+      transform: translateX(3px) scale(1.05);
+      background: rgba(219, 39, 119, 0.48);
+      border-color: rgba(255, 195, 232, 0.85);
+    }
+
+    /* === 1 & 2. VỞ LẬT 3D (THIỆP -> SỔ THƯ TÌNH) === */
+    .notebook-scene {
+      width: 100%;
+      height: min(540px, 78vh);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 2000px;
+    }
+
+    .notebook {
+      position: relative;
+      width: min(390px, 46vw);
+      height: min(510px, 75vh);
+      transform-style: preserve-3d;
+      transition: transform 0.95s cubic-bezier(.22,.72,.24,1);
+      filter: none;
+      mix-blend-mode: normal;
+    }
+    .notebook.open {
+      transform: translateX(50%);
+    }
+
+    .book-page.book-right {
+      position: absolute;
+      inset: 0;
+      padding: 26px 28px 22px;
+      background: #faf8f2;
+      color: #3a2e2b;
+      border-radius: 0 14px 14px 0;
+      box-shadow:
+        inset 14px 0 22px rgba(58, 46, 43, 0.1),
+        0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .book-right h3 {
+      font-family: 'Great Vibes', cursive;
+      font-size: 34px;
+      color: #7a444e;
+      text-align: center;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .letter-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 6px;
+      font-size: 14.5px;
+      line-height: 1.85;
+      color: #463835;
+      scrollbar-width: thin;
+    }
+    .letter-scroll p + p { margin-top: 12px; }
+    .letter-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed rgba(122, 68, 78, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .scroll-hint { font-size: 12px; color: #8c646c; }
+    .next-pill {
+      border: none;
+      background: linear-gradient(135deg, #f472b6, #db2777);
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(219, 39, 119, 0.4);
+      transition: transform 0.2s ease;
+    }
+    .next-pill:hover { transform: translateY(-1px) scale(1.02); }
+
+    /* Tờ bìa lật quanh gáy trái */
+    .book-cover-leaf {
+      position: absolute;
+      inset: 0;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 1.0s cubic-bezier(.22,.72,.24,1);
+      cursor: pointer;
+      z-index: 5;
+    }
+    .notebook.open .book-cover-leaf {
+      transform: rotateY(-180deg);
+    }
+
+    .cover-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .cover-front {
+      border-radius: 0 14px 14px 0;
+      box-shadow: 6px 6px 0 #e7c2cb, 0 24px 60px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    .cover-photo {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .cover-back.book-left {
+      transform: rotateY(180deg);
+      border-radius: 14px 0 0 14px;
+      background: linear-gradient(90deg, #ece8dc 0%, #f7f5ed 90%, #dfd9c8 100%);
+      box-shadow:
+        inset -14px 0 22px rgba(58, 46, 43, 0.12),
+        0 24px 60px rgba(0, 0, 0, 0.65);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .book-title-script { font-family: 'Great Vibes', cursive; font-size: 42px; color: #6e3b46; align-self: flex-end; }
+    .polaroid { width: 160px; background: #fff; color: #555; padding: 8px 8px 22px; box-shadow: 0 10px 24px rgba(0,0,0,0.2); border-radius: 3px; }
+    .polaroid img { width: 100%; height: 135px; object-fit: cover; display: block; }
+    .polaroid span { display: block; text-align: center; font-size: 11px; color: #666; margin-top: 6px; }
+    .polaroid.p1 { transform: rotate(-6deg); }
+    .polaroid.p2 { transform: rotate(5deg); margin-top: -20px; }
+
+    @media (max-width: 720px) {
+      .notebook {
+        width: 45vw;
+        height: min(460px, 68vh);
+      }
+      .polaroid {
+        width: 120px;
+      }
+      .polaroid img {
+        height: 100px;
+      }
+      .book-page.book-right {
+        padding: 18px 14px;
+      }
+    }
+
+    @media (orientation: landscape) and (max-height: 650px) {
+      .stage { padding: 8px 12px 38px; }
+      .notebook-scene {
+        height: calc(100vh - 56px);
+        height: calc(100dvh - 56px);
+      }
+      .notebook {
+        width: min(340px, 42vw);
+        height: min(300px, 72vh);
+      }
+      .book-page.book-right { padding: 12px 16px; }
+      .book-right h3 { margin-bottom: 4px; font-size: clamp(24px, 6vh, 32px); }
+      .letter-scroll { font-size: clamp(12px, 2.5vh, 14px); line-height: 1.5; }
+      .letter-scroll p + p { margin-top: 7px; }
+      .letter-footer { margin-top: 6px; padding-top: 6px; }
+      .next-pill { padding: 7px 12px; font-size: 12px; }
+      .cover-back.book-left {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-content: center;
+        gap: 4px;
+        padding: 8px;
+      }
+      .book-title-script {
+        grid-column: 1 / -1;
+        align-self: center;
+        justify-self: center;
+        font-size: clamp(24px, 6vh, 34px);
+      }
+      .polaroid { width: min(100%, 120px); padding: 5px 5px 14px; }
+      .polaroid img { height: clamp(55px, 20vh, 95px); }
+      .polaroid.p2 { margin-top: 0; }
+      .polaroid span { font-size: clamp(8px, 2.2vh, 10px); }
+    }
+
+    .cover-tip {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(32, 19, 17, 0.72);
+      color: #fff3f5;
+      font-size: 12px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .close-book-btn {
+      border: 1px solid rgba(122, 68, 78, 0.32);
+      background: transparent;
+      color: #6e3b46;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* 3. TIM ẢNH */
+    .mosaic-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; cursor: pointer; }
+    .mosaic-grid {
+      display: grid;
+      grid-template-columns: repeat(11, minmax(22px, 44px));
+      gap: 4px;
+    }
+    .mosaic-cell { aspect-ratio: 1; border-radius: 4px; overflow: hidden; transition: transform 0.2s ease; }
+    .mosaic-cell:hover { transform: scale(1.55); z-index: 10; box-shadow: 0 0 18px rgba(255,130,195,0.85); }
+    .mosaic-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .mosaic-empty { pointer-events: none; }
+
+    /* 4. ALBUM KÉO LƯỚT */
+    .carousel-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      width: 100%;
+      max-width: 1000px;
+      margin: 0 auto;
+      user-select: none;
+      touch-action: pan-y;
+    }
+
+    .carousel-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(380px, 60vh, 490px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      overflow: visible;
+    }
+    .carousel-stage:active { cursor: grabbing; }
+
+    #cardsTrack {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .arrow-btn {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      z-index: 20;
+      width: 38px; height: 38px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(16, 14, 20, 0.72);
+      color: #fff; font-size: 18px; cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+    .arrow-btn.prev { left: clamp(6px, 2vw, 24px); }
+    .arrow-btn.next { right: clamp(6px, 2vw, 24px); }
+
+    .photo-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      margin-left: calc(clamp(185px, 24vw, 250px) / -2);
+      margin-top: calc(clamp(285px, 44vh, 365px) / -2);
+      width: clamp(185px, 24vw, 250px);
+      background: #141216;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f3e9ee;
+      border-radius: 16px;
+      padding: 10px 10px 14px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.82);
+      transition: transform 0.42s cubic-bezier(.22,.61,.36,1), opacity 0.42s ease, filter 0.42s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .carousel-stage.dragging .photo-card { transition: none; }
+
+    .photo-card img {
+      width: 100%;
+      aspect-ratio: 3 / 3.6;
+      object-fit: cover;
+      border-radius: 10px;
+      display: block;
+      pointer-events: none;
+    }
+    .photo-card .cap {
+      margin-top: 8px;
+      text-align: center;
+      font-family: 'Great Vibes', cursive;
+      font-size: clamp(22px, 2.6vw, 30px);
+      color: #f6e7ee;
+      line-height: 1.1;
+    }
+    .photo-card .cta-mini {
+      margin-top: 6px;
+      border: none;
+      background: linear-gradient(135deg, #d9468f, #be185d);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .photo-card.pos-0 .cta-mini {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .carousel-meta {
+      position: relative;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 12px;
+      color: rgba(255, 224, 240, 0.9);
+      margin-top: 4px;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dots[hidden] { display: none; }
+    .dot {
+      width: 7px; height: 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.28);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    .dot.active { width: 20px; background: #f472b6; }
+
+    /* 5. 360° - QUỸ ĐẠO ĐỀU */
+    #orbitCanvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
+    #orbitCanvas:active { cursor: grabbing; }
+    #orbitLayer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .orbit-item {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform-origin: center;
+      user-select: none;
+      will-change: transform, opacity;
+    }
+    .orbit-text {
+      color: #ff9fd0;
+      font-weight: 700;
+      font-size: clamp(13px, 1.7vw, 20px);
+      white-space: nowrap;
+      padding: 2px 8px;
+      text-shadow: 0 0 14px rgba(255, 105, 180, 0.85);
+    }
+    .orbit-photo {
+      width: clamp(58px, 7.6vw, 94px);
+      height: clamp(74px, 9.8vw, 120px);
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72);
+      background: #141216;
+    }
+    .ending-card {
+      width: min(560px, calc(100vw - 32px));
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+      padding: clamp(26px, 6vw, 48px) clamp(20px, 5vw, 38px);
+      border: 1px solid rgba(255, 170, 214, 0.35);
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(244, 114, 182, 0.2), transparent 58%),
+        rgba(20, 14, 25, 0.88);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62), 0 0 34px rgba(244, 114, 182, 0.12);
+      text-align: center;
+      backdrop-filter: blur(12px);
+    }
+    .ending-year {
+      color: #ffacd6;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .ending-card h2 {
+      margin: 10px 0 18px;
+      color: #ffe3f1;
+      font: 48px/1.1 'Great Vibes', cursive;
+    }
+    .ending-message {
+      color: #fff3f8;
+      font-size: clamp(15px, 2.2vw, 18px);
+      line-height: 1.8;
+    }
+    .ending-signoff {
+      margin: 18px 0 26px;
+      color: #ffb5dc;
+      font: 30px/1.25 'Great Vibes', cursive;
+    }
+    #customizeExperience {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 45;
+      border: 1px solid rgba(255, 170, 214, 0.45);
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: rgba(20, 12, 20, 0.84);
+      color: #ffeaf4;
+      font: 600 12px 'Be Vietnam Pro', system-ui, sans-serif;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+    }
+    #customizePanel[hidden] { display: none; }
+    #customizePanel {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: rgba(5, 3, 8, 0.78);
+      backdrop-filter: blur(8px);
+    }
+    .customize-card {
+      width: min(560px, 100%);
+      max-height: min(90vh, 780px);
+      overflow-y: auto;
+      padding: 22px;
+      border: 1px solid rgba(255, 170, 214, 0.38);
+      border-radius: 20px;
+      background: #17111c;
+      color: #fff3f8;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
+    }
+    .customize-card h2 {
+      margin-bottom: 6px;
+      color: #ffacd6;
+      font: 32px/1.2 'Great Vibes', cursive;
+      text-align: center;
+    }
+    .customize-hint {
+      margin-bottom: 16px;
+      color: rgba(255, 243, 248, 0.75);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .customize-fields {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .customize-fields label {
+      display: grid;
+      gap: 5px;
+      color: #ffd9eb;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .customize-fields label.wide { grid-column: 1 / -1; }
+    .customize-fields .customize-actions { grid-column: 1 / -1; margin: -4px 0 4px; }
+    .customize-fields input,
+    .customize-fields textarea,
+    #personalizedLink {
+      width: 100%;
+      border: 1px solid rgba(255, 170, 214, 0.24);
+      border-radius: 10px;
+      padding: 10px 11px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff8fb;
+      font: 13px/1.5 'Be Vietnam Pro', system-ui, sans-serif;
+    }
+    .customize-fields textarea { min-height: 78px; resize: vertical; }
+    .customize-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 16px;
+    }
+    .customize-actions button {
+      border: 1px solid rgba(255, 170, 214, 0.4);
+      border-radius: 999px;
+      padding: 9px 14px;
+      background: linear-gradient(135deg, #d9468f, #be185d);
+      color: #fff;
+      font: 600 12px 'Be Vietnam Pro', system-ui, sans-serif;
+      cursor: pointer;
+    }
+    .customize-actions .secondary { background: rgba(255, 255, 255, 0.08); }
+    #customizeStatus {
+      min-height: 18px;
+      margin-top: 10px;
+      color: #ffacd6;
+      font-size: 12px;
+      text-align: center;
+    }
+    #linkOutput[hidden] { display: none; }
+    #linkOutput { margin-top: 12px; }
+    #qrResult[hidden] { display: none; }
+    #qrResult {
+      display: grid;
+      justify-items: center;
+      gap: 10px;
+      margin-top: 16px;
+      text-align: center;
+    }
+    #qrCode {
+      padding: 10px;
+      border-radius: 12px;
+      background: #fff;
+    }
+    #qrCode canvas,
+    #qrCode img { display: block; max-width: 100%; height: auto; }
+    @media (max-width: 480px) {
+      .ending-card {
+        max-height: calc(100vh - 88px);
+        padding: 26px 20px;
+      }
+      .ending-card h2 { font-size: 42px; }
+      .ending-signoff { font-size: 27px; }
+      .customize-card { padding: 18px 14px; }
+      .customize-fields { grid-template-columns: 1fr; }
+      .customize-fields label.wide { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div id="rotateNotice" role="status" aria-live="polite">
+    <div class="rotate-notice-content">
+      <span class="rotate-phone" aria-hidden="true">📱</span>
+      <h1>Hãy xoay ngang điện thoại</h1>
+      <p>Thiệp được tối ưu cho màn hình ngang. Xoay máy để tiếp tục xem nhé.</p>
+    </div>
+  </div>
+  <canvas id="bgMatrix"></canvas>
+
+  <div id="intro">
+    <canvas id="introCanvas"></canvas>
+    <button id="skipIntro">Bỏ qua ⏭</button>
+  </div>
+  <audio id="backgroundMusic" src="audio/love-mashup.mp3" preload="auto" autoplay loop></audio>
+  <button id="musicToggle" type="button" aria-label="Nhạc nền đang thử tự phát" aria-pressed="false" title="Nhạc nền">♫</button>
+  <button id="customizeExperience" type="button">Tùy chỉnh thiệp</button>
+  <div id="customizePanel" role="dialog" aria-modal="true" aria-labelledby="customizeHeading" hidden>
+    <form class="customize-card" id="customizationForm">
+      <h2 id="customizeHeading">Tạo phiên bản của bạn</h2>
+      <p class="customize-hint">Điền nội dung rồi tạo link riêng. Mỗi dòng lời mở đầu là một cảnh; dùng dấu | để xuống dòng trong cùng cảnh. Dùng {name} và {days} để chèn tên và số ngày.</p>
+      <p class="customize-hint">Trước khi chia sẻ, hãy đăng trang lên hosting để có link https. Khi bấm tạo, link thiệp và QR sẽ được sinh tự động. Nhớ đưa kèm thư mục ảnh <code>anh.img</code> và nhạc <code>audio</code>.</p>
+      <p class="customize-hint">Ảnh chọn từ máy chỉ để xem trước trên máy này, không được đóng gói vào link/QR. Muốn người quét bằng thiết bị khác thấy ảnh riêng, hãy nhập URL ảnh công khai ở các ô bên dưới. Không giới hạn số ảnh; nếu URL quá dài, QR có thể không chứa hết — khi đó hãy dùng URL ảnh ngắn hơn hoặc gửi link trực tiếp. QR localhost chỉ mở trên máy này; IP nội bộ chỉ dùng được cùng Wi-Fi; chia sẻ qua Internet cần hosting HTTPS.</p>
+      <div class="customize-fields">
+        <label>Tên người nhận
+          <input name="name" maxlength="40" required>
+        </label>
+        <label>Số ngày bên nhau
+          <input name="days" type="number" min="0" max="9999999" step="1" required>
+        </label>
+        <label class="wide">Lời mở đầu (mỗi dòng là một cảnh)
+          <textarea name="intro" maxlength="500" required></textarea>
+        </label>
+        <label>Chú thích ảnh album
+          <input name="photoCaption" maxlength="80" required>
+        </label>
+        <label>Câu chữ chạy quanh quỹ đạo (mỗi dòng một câu)
+          <textarea name="orbitPhrases" maxlength="400" required></textarea>
+        </label>
+        <label class="wide">URL ảnh album công khai (mỗi dòng một URL, không giới hạn số ảnh)
+          <textarea name="photos" required></textarea>
+        </label>
+        <label class="wide">URL ảnh bìa công khai
+          <input name="coverPhoto" maxlength="500" required>
+        </label>
+        <label class="wide">Xem trước ảnh album từ thiết bị (không đi theo link)
+          <input id="localPhotosInput" type="file" accept="image/*" multiple>
+        </label>
+        <div class="customize-actions">
+          <button class="secondary" type="button" id="clearLocalPhotos">Bỏ ảnh xem trước, dùng URL</button>
+        </div>
+        <label class="wide">Xem trước ảnh bìa từ thiết bị (không đi theo link)
+          <input id="localCoverInput" type="file" accept="image/*">
+        </label>
+        <div class="customize-actions">
+          <button class="secondary" type="button" id="clearLocalCover">Bỏ ảnh bìa xem trước, dùng URL</button>
+        </div>
+        <label class="wide">Tiêu đề lá thư
+          <input name="letterTitle" maxlength="100" required>
+        </label>
+        <label class="wide">Nội dung lá thư (cách đoạn bằng dòng trống)
+          <textarea name="letter" maxlength="1800" required></textarea>
+        </label>
+        <label class="wide">Tiêu đề lời nhắn cuối
+          <input name="endingTitle" maxlength="100" required>
+        </label>
+        <label class="wide">Lời nhắn cuối
+          <textarea name="ending" maxlength="1200" required></textarea>
+        </label>
+        <label class="wide">Câu ký tên
+          <input name="signoff" maxlength="220" required>
+        </label>
+      </div>
+      <div class="customize-actions">
+        <button type="submit">Tạo link & QR</button>
+        <button class="secondary" type="button" id="closeCustomizer">Đóng</button>
+      </div>
+      <div id="customizeStatus" role="status" aria-live="polite"></div>
+      <div id="linkOutput" hidden>
+        <label class="customize-hint" for="personalizedLink">Gửi link này hoặc tải mã QR bên dưới để người ấy mở thiệp.</label>
+        <input id="personalizedLink" type="url" readonly>
+        <div class="customize-actions">
+          <button type="button" id="copyPersonalizedLink">Sao chép link</button>
+        </div>
+        <div id="qrResult" hidden>
+          <div id="qrCode" aria-label="Mã QR của thiệp"></div>
+          <div class="customize-actions">
+            <button type="button" id="downloadQr">Tải mã QR PNG</button>
+          </div>
+          <p class="customize-hint">Mã QR được tạo ngay trên trình duyệt; nội dung link không gửi tới dịch vụ tạo QR.</p>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- 1 & 2. VỞ LẬT 3D (THIỆP -> THƯ TÌNH) -->
+  <section class="stage active" id="stage-book">
+    <div class="notebook-scene">
+      <div class="notebook" id="notebook">
+        <div class="book-page book-right">
+          <h3 id="letterTitle">Gửi cô gái anh thương!</h3>
+          <div class="letter-scroll" id="letterScroll">
+            <p>Chúc mừng ngày đặc biệt của em nhé. Có những ngày bộn bề, mệt mỏi, anh chỉ mong khi nhìn sang vẫn thấy em ở đó — bình yên, kiên nhẫn và luôn dành cho anh những điều dịu dàng nhất.</p>
+            <p>Cảm ơn em vì đã xuất hiện, vì những tin nhắn hỏi han lúc khuya, vì những cái ôm giữ ấm cả mùa đông và cả những lần em chịu nhường nhịn để tụi mình không phải xa nhau.</p>
+            <p>Mong rằng chặng đường sắp tới của tụi mình sẽ có thật nhiều chuyến đi, nhiều tiếng cười, và dù có đi qua bao nhiêu mùa nữa thì vẫn nắm chặt tay nhau như thế.</p>
+          </div>
+          <div class="letter-footer">
+            <button class="close-book-btn" type="button" id="closeNotebookBtn">Gập vở</button>
+            <button class="next-pill" type="button" id="goMosaicFromBook">Tiếp tục → Tim ảnh</button>
+          </div>
+        </div>
+
+        <div class="book-cover-leaf" id="openNotebookLeaf" title="Chạm để mở vở">
+          <div class="cover-face cover-front">
+            <img class="cover-photo" src="anh.img/cover-rose.png" alt="Bông hồng và lời nhắn Love is love">
+            <div class="cover-tip">Chạm vào bìa để mở vở 💌</div>
+          </div>
+          <div class="cover-face cover-back book-left">
+            <div class="book-title-script">For You</div>
+            <div class="polaroid p1"><img class="dyn-photo" data-idx="0" alt=""><span>Yêu anh</span></div>
+            <div class="polaroid p2"><img class="dyn-photo" data-idx="1" alt=""><span>Kỷ niệm của tụi mình</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button class="flow-arrow" type="button" data-next="stage-mosaic" aria-label="Sang tim ảnh">→</button>
+  </section>
+
+  <!-- 3. TIM ẢNH -->
+  <section class="stage" id="stage-mosaic">
+    <div class="mosaic-wrap" id="goAlbumFromMosaic">
+      <div class="mosaic-grid" id="mosaicGrid"></div>
+      <button class="next-pill">Nhấn vào tim ảnh → Album</button>
+    </div>
+    <button class="flow-arrow" type="button" data-next="stage-carousel" aria-label="Sang album">→</button>
+  </section>
+
+  <!-- 4. ALBUM KÉO LƯỚT -->
+  <section class="stage" id="stage-carousel">
+    <div class="carousel-wrap">
+      <div class="carousel-stage" id="carouselStage">
+        <button class="arrow-btn prev" id="prevCard" aria-label="Ảnh trước">‹</button>
+        <div id="cardsTrack"></div>
+        <button class="arrow-btn next" id="nextCard" aria-label="Ảnh sau">›</button>
+      </div>
+      <div class="carousel-meta">
+        <span>Kéo sang trái/phải để lướt ảnh</span>
+        <div class="dots" id="carouselDots"></div>
+        <span id="carouselCounter">1 / 8</span>
+      </div>
+    </div>
+    <button class="flow-arrow" type="button" data-next="stage-orbit" aria-label="Sang 360 độ">→</button>
+  </section>
+
+  <!-- 5. 360° -->
+  <section class="stage" id="stage-orbit" style="padding:0;">
+    <canvas id="orbitCanvas"></canvas>
+    <div id="orbitLayer"></div>
+    <button class="flow-arrow" type="button" data-next="stage-ending" aria-label="Sang lời nhắn cuối">→</button>
+  </section>
+
+  <!-- 6. LỜI NHẮN CUỐI -->
+  <section class="stage" id="stage-ending">
+    <div class="ending-card">
+      <div class="ending-year"><span id="endingDays">0</span> ngày bên nhau</div>
+      <h2 id="endingTitle">Cảm ơn em</h2>
+      <p class="ending-message" id="endingMessage">Cảm ơn em đã xuất hiện, biến những ngày bình thường nhất của anh trở nên thật đặc biệt. Và hãy cùng anh viết tiếp thật nhiều kỷ niệm đáng nhớ nữa nhé, anh thương em.</p>
+      <p class="ending-signoff" id="endingSignoff">Cảm ơn em đã đến, và cảm ơn vì đã chọn ở lại bên anh.</p>
+      <button class="next-pill" type="button" id="replayExperience">Xem lại từ đầu ↺</button>
+    </div>
+  </section>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    const CONFIG = {
+      introMessages: [
+        ['Chúc em', 'yêu'],
+        ['20/10 của em', 'thật rực rỡ'],
+        ['Người con gái', 'anh thương'],
+        ['Anh yêu em', 'say đắm ♥']
+      ],
+      photos: [
+        'https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1529634597503-139d3726fed5?auto=format&fit=crop&w=600&q=75',
+        'https://images.unsplash.com/photo-1501901609772-df0848060b33?auto=format&fit=crop&w=600&q=75'
+      ],
+      captions: ['For You', 'For You', 'For You', 'For You', 'For You', 'For You', 'For You', 'For You'],
+      phrases: ['Em là tất cả', 'Yêu em mỗi ngày', 'Cô gái của anh', 'Hạnh phúc nhé em'],
+      loveWord: 'LOVE YOU ',
+      autoSpinSpeed: 0.0018
+    };
+
+    const CUSTOM_DEFAULTS = {
+      name: 'em',
+      days: '0',
+      intro: 'Chúc {name} yêu\n20/10 của {name}|thật rực rỡ\nNgười con gái|anh thương\nAnh yêu {name}|say đắm ♥',
+      photoCaption: 'Kỷ niệm của {name}',
+      orbitPhrases: 'Em là tất cả\nYêu {name} mỗi ngày\nCô gái của {name}\nHạnh phúc nhé {name}',
+      photos: CONFIG.photos.join('\n'),
+      coverPhoto: 'anh.img/cover-rose.png',
+      letterTitle: 'Gửi {name} yêu dấu!',
+      letter: 'Chúc mừng ngày đặc biệt của {name} nhé. Có những ngày bộn bề, mệt mỏi, anh chỉ mong khi nhìn sang vẫn thấy {name} ở đó — bình yên, kiên nhẫn và luôn dành cho anh những điều dịu dàng nhất.\n\nCảm ơn {name} vì đã xuất hiện, vì những tin nhắn hỏi han lúc khuya, vì những cái ôm giữ ấm cả mùa đông và cả những lần {name} chịu nhường nhịn để tụi mình không phải xa nhau.\n\nMong rằng chặng đường sắp tới của tụi mình sẽ có thật nhiều chuyến đi, nhiều tiếng cười, và dù có đi qua bao nhiêu mùa nữa thì vẫn nắm chặt tay nhau như thế.',
+      endingTitle: 'Cảm ơn {name}',
+      ending: 'Cảm ơn {name} đã xuất hiện, biến những ngày bình thường nhất của anh trở nên thật đặc biệt. Và hãy cùng anh viết tiếp thật nhiều kỷ niệm đáng nhớ nữa nhé, anh thương {name}.',
+      signoff: 'Cảm ơn {name} đã đến, và cảm ơn vì đã chọn ở lại bên anh.'
+    };
+
+    let tapAudioContext;
+    function playTapSound() {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+
+      if (!tapAudioContext) tapAudioContext = new AudioContextConstructor();
+      const playTone = () => {
+        const now = tapAudioContext.currentTime;
+        const oscillator = tapAudioContext.createOscillator();
+        const gain = tapAudioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(660, now);
+        oscillator.frequency.exponentialRampToValueAtTime(880, now + 0.045);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        oscillator.connect(gain);
+        gain.connect(tapAudioContext.destination);
+        oscillator.onended = () => {
+          oscillator.disconnect();
+          gain.disconnect();
+        };
+        oscillator.start(now);
+        oscillator.stop(now + 0.09);
+      };
+
+      if (tapAudioContext.state === 'suspended') {
+        tapAudioContext.resume().then(playTone).catch((error) => {
+          console.warn('Không thể phát âm thanh chạm:', error);
+        });
+      } else {
+        playTone();
+      }
+    }
+
+    document.addEventListener('click', (event) => {
+      const target = event.target.closest('button, #openNotebookLeaf, #goAlbumFromMosaic, .photo-card');
+      if (target && target.id !== 'musicToggle') {
+        playTapSound();
+        if (backgroundMusic.paused) playBackgroundMusic();
+      }
+    });
+
+    const backgroundMusic = document.getElementById('backgroundMusic');
+    const musicToggle = document.getElementById('musicToggle');
+    backgroundMusic.volume = 0.22;
+
+    function updateMusicToggle() {
+      const isPlaying = !backgroundMusic.paused && !backgroundMusic.ended;
+      musicToggle.textContent = isPlaying ? '♫' : '♪';
+      musicToggle.classList.toggle('is-playing', isPlaying);
+      musicToggle.title = isPlaying ? 'Tắt nhạc nền' : 'Bật nhạc nền';
+      musicToggle.setAttribute('aria-label', isPlaying ? 'Tắt nhạc nền' : 'Bật nhạc nền');
+      musicToggle.setAttribute('aria-pressed', String(isPlaying));
+    }
+
+    function handleMusicPlaybackError(error) {
+      if (error.name === 'NotAllowedError') {
+        musicToggle.textContent = '♪';
+        musicToggle.title = 'Trình duyệt chặn tự phát; chạm để bật nhạc';
+        musicToggle.setAttribute('aria-label', 'Chạm để bật nhạc nền');
+        return;
+      }
+
+      musicToggle.textContent = '!';
+      musicToggle.title = 'Không thể phát nhạc nền';
+      musicToggle.setAttribute('aria-label', 'Không thể phát nhạc nền');
+      console.error('Không thể phát nhạc nền:', error);
+    }
+
+    function playBackgroundMusic() {
+      backgroundMusic.play().catch(handleMusicPlaybackError);
+    }
+
+    musicToggle.addEventListener('click', () => {
+      if (backgroundMusic.paused) {
+        playBackgroundMusic();
+      } else {
+        backgroundMusic.pause();
+      }
+    });
+    backgroundMusic.addEventListener('play', updateMusicToggle);
+    backgroundMusic.addEventListener('pause', updateMusicToggle);
+    backgroundMusic.addEventListener('ended', updateMusicToggle);
+    playBackgroundMusic();
+
+    document.querySelectorAll('.dyn-photo').forEach((img) => {
+      img.src = CONFIG.photos[Number(img.dataset.idx) % CONFIG.photos.length];
+    });
+
+    const notebook = document.getElementById('notebook');
+    document.getElementById('openNotebookLeaf').addEventListener('click', () => {
+      notebook.classList.add('open');
+    });
+    document.getElementById('closeNotebookBtn').addEventListener('click', () => {
+      notebook.classList.remove('open');
+    });
+
+    const stages = [...document.querySelectorAll('.stage')];
+    function showStage(id) {
+      stages.forEach((s) => s.classList.toggle('active', s.id === id));
+    }
+
+    document.querySelectorAll('.flow-arrow[data-next]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showStage(btn.dataset.next);
+      });
+    });
+
+    document.getElementById('goMosaicFromBook').onclick = () => showStage('stage-mosaic');
+    document.getElementById('goAlbumFromMosaic').onclick = () => showStage('stage-carousel');
+
+    // === MƯA LOVE YOU KIỂU MATRIX ===
+    const bgCanvas = document.getElementById('bgMatrix');
+    const bgCtx = bgCanvas.getContext('2d');
+    let bgCodeCols = [];
+    let lastMatrixTime = performance.now();
+
+    function codeRainSettings() {
+      if (window.matchMedia('(max-width: 600px)').matches) {
+        return {
+          fontSize: 12,
+          spacing: 23,
+          minSpeed: 38,
+          speedRange: 55,
+          minLength: 5,
+          lengthRange: 9,
+          trailAlpha: 0.4,
+          headAlpha: 0.82,
+          glowBlur: 0
+        };
+      }
+      return {
+        fontSize: 13,
+        spacing: 12,
+        minSpeed: 65,
+        speedRange: 145,
+        minLength: 10,
+        lengthRange: 25,
+        trailAlpha: 0.68,
+        headAlpha: 0.98,
+        glowBlur: 7
+      };
+    }
+
+    function createCodeCols(width, height) {
+      const settings = codeRainSettings();
+      const count = Math.ceil(width / settings.spacing);
+      return Array.from({ length: count }, (_, index) => ({
+        x: index * settings.spacing,
+        y: Math.random() * height,
+        speed: settings.minSpeed + Math.random() * settings.speedRange,
+        length: settings.minLength + Math.floor(Math.random() * settings.lengthRange),
+        offset: Math.floor(Math.random() * CONFIG.loveWord.trim().length)
+      }));
+    }
+
+    function drawCodeRain(ctx, cols, dt, height) {
+      const settings = codeRainSettings();
+      const word = CONFIG.loveWord.trim();
+      ctx.font = `700 ${settings.fontSize}px ui-monospace, SFMono-Regular, Consolas, monospace`;
+      ctx.textBaseline = 'top';
+      cols.forEach((col) => {
+        col.y += col.speed * dt;
+        for (let row = 0; row < col.length; row++) {
+          const y = col.y - row * settings.fontSize;
+          if (y < -settings.fontSize || y > height + settings.fontSize) continue;
+          const char = word[(row + col.offset) % word.length];
+          if (row === 0) ctx.fillStyle = `rgba(255, 235, 248, ${settings.headAlpha})`;
+          else if (row < 4) ctx.fillStyle = `rgba(255, 126, 201, ${settings.headAlpha * 0.8})`;
+          else {
+            const alpha = Math.max(0.04, (1 - row / col.length) * settings.trailAlpha);
+            ctx.fillStyle = `rgba(210, 45, 136, ${alpha.toFixed(3)})`;
+          }
+          ctx.shadowColor = row < 3 && settings.glowBlur ? 'rgba(255, 74, 174, 0.42)' : 'transparent';
+          ctx.shadowBlur = row < 3 ? settings.glowBlur : 0;
+          ctx.fillText(char, col.x, y);
+        }
+        ctx.shadowBlur = 0;
+        if (col.y - col.length * settings.fontSize > height) {
+          col.y = -Math.random() * height * 0.7;
+          col.speed = settings.minSpeed + Math.random() * settings.speedRange;
+          col.length = settings.minLength + Math.floor(Math.random() * settings.lengthRange);
+          col.offset = Math.floor(Math.random() * word.length);
+        }
+      });
+    }
+
+    function initBgMatrix() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      bgCanvas.width = Math.floor(innerWidth * dpr);
+      bgCanvas.height = Math.floor(innerHeight * dpr);
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgCodeCols = createCodeCols(innerWidth, innerHeight);
+    }
+
+    initBgMatrix();
+    addEventListener('resize', initBgMatrix);
+
+    function renderBgMatrix(now) {
+      const dt = Math.min((now - lastMatrixTime) / 1000, 0.05);
+      lastMatrixTime = now;
+
+      bgCtx.fillStyle = `rgba(6, 6, 9, ${window.matchMedia('(max-width: 600px)').matches ? 0.25 : 0.16})`;
+      bgCtx.fillRect(0, 0, innerWidth, innerHeight);
+      drawCodeRain(bgCtx, bgCodeCols, dt, innerHeight);
+
+      requestAnimationFrame(renderBgMatrix);
+    }
+
+    requestAnimationFrame(renderBgMatrix);
+
+    // === INTRO 3-2-1 + MƯA LOVE YOU VÀO ĐỀU, TỪ TỪ ===
+    const introEl = document.getElementById('intro');
+    const iCanvas = document.getElementById('introCanvas');
+    const iCtx = iCanvas.getContext('2d');
+    const maskCanvas = document.createElement('canvas');
+    const maskCtx = maskCanvas.getContext('2d');
+
+    const INTRO_CFG = {
+      countDuration: 1500,
+      msgDuration: 2250,
+      fadeMs: 620
+    };
+
+    let introCodeCols = [];
+    let currentDots = [];
+    let nextDots = [];
+    let introRaf = null;
+    let introStartAt = 0;
+    let lastIntroFrame = 0;
+    let introActive = false;
+
+    function buildPixelLines(lines) {
+      const w = innerWidth, h = innerHeight;
+      maskCanvas.width = w; maskCanvas.height = h;
+      maskCtx.clearRect(0, 0, w, h);
+
+      const isDigit = lines.length === 1 && lines[0].length <= 2;
+      const longest = Math.max(...lines.map((l) => l.length), 1);
+      const px = isDigit
+        ? Math.min(w, h) * 0.44
+        : Math.max(34, Math.min((w * 0.86) / (longest * 0.62), (h * 0.66) / (lines.length * 1.25), 185));
+
+      maskCtx.fillStyle = '#fff';
+      maskCtx.font = `900 ${px}px "Be Vietnam Pro", Arial Black, sans-serif`;
+      maskCtx.textAlign = 'center'; maskCtx.textBaseline = 'middle';
+
+      const gap = px * 1.22, cy = h * 0.5;
+      lines.forEach((line, idx) => {
+        maskCtx.fillText(line, w * 0.5, cy - ((lines.length - 1) * gap) * 0.5 + idx * gap);
+      });
+
+      const data = maskCtx.getImageData(0, 0, w, h).data;
+      const step = Math.max(9, Math.round(px / (isDigit ? 22 : 16)));
+      const dots = [];
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          if (data[(y * w + x) * 4 + 3] > 140) dots.push({ x, y, r: step * 0.34 });
+        }
+      }
+      return dots;
+    }
+
+    function initIntroCols() {
+      introCodeCols = createCodeCols(innerWidth, innerHeight);
+    }
+
+    function startIntro() {
+      cancelAnimationFrame(introRaf);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      iCanvas.width = Math.floor(innerWidth * dpr);
+      iCanvas.height = Math.floor(innerHeight * dpr);
+      iCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      initIntroCols();
+      const steps = [['3'], ['2'], ['1'], ...CONFIG.introMessages];
+      const timeline = [];
+      let tAcc = 0;
+      steps.forEach((lines, idx) => {
+        const dur = idx < 3 ? INTRO_CFG.countDuration : INTRO_CFG.msgDuration;
+        timeline.push({ lines, start: tAcc, end: tAcc + dur });
+        tAcc += dur;
+      });
+      const totalDuration = tAcc + 350;
+
+      let activeStepIdx = -1;
+      currentDots = [];
+      nextDots = buildPixelLines(timeline[0].lines);
+      let outgoingDots = [];
+      let transitionStartAt = 0;
+
+      introStartAt = performance.now();
+      lastIntroFrame = introStartAt;
+      introActive = true;
+      introEl.classList.remove('hide');
+
+      function frame(now) {
+        if (!introActive) return;
+        const dt = Math.min((now - lastIntroFrame) / 1000, 0.05);
+        lastIntroFrame = now;
+        const elapsed = now - introStartAt;
+
+        let stepIdx = timeline.findIndex((s) => elapsed >= s.start && elapsed < s.end);
+        if (stepIdx === -1) stepIdx = timeline.length - 1;
+        if (stepIdx !== activeStepIdx) {
+          outgoingDots = currentDots;
+          currentDots = nextDots;
+          activeStepIdx = stepIdx;
+          transitionStartAt = elapsed;
+          const nextStep = timeline[Math.min(stepIdx + 1, timeline.length - 1)];
+          nextDots = buildPixelLines(nextStep.lines);
+        }
+
+        const step = timeline[stepIdx];
+        const localT = elapsed - step.start;
+        const stepDur = step.end - step.start;
+        const ease = (value) => {
+          const t = Math.max(0, Math.min(1, value));
+          return t * t * (3 - 2 * t);
+        };
+        const transitionProgress = ease((elapsed - transitionStartAt) / INTRO_CFG.fadeMs);
+        const fadeIn = ease(localT / INTRO_CFG.fadeMs);
+        const fadeOut = stepIdx === timeline.length - 1
+          ? 1 - ease((localT - (stepDur - INTRO_CFG.fadeMs)) / INTRO_CFG.fadeMs)
+          : 1;
+        const textAlpha = Math.min(fadeIn, fadeOut);
+
+        iCtx.fillStyle = `rgba(4, 4, 6, ${window.matchMedia('(max-width: 600px)').matches ? 0.25 : 0.16})`;
+        iCtx.fillRect(0, 0, innerWidth, innerHeight);
+        drawCodeRain(iCtx, introCodeCols, dt, innerHeight);
+
+        if (stepIdx >= 3) {
+          const glow = iCtx.createRadialGradient(
+            innerWidth * 0.5, innerHeight * 0.5, 0,
+            innerWidth * 0.5, innerHeight * 0.5, Math.min(innerWidth, innerHeight) * 0.48
+          );
+          glow.addColorStop(0, `rgba(220, 48, 116, ${(0.13 * textAlpha).toFixed(3)})`);
+          glow.addColorStop(1, 'rgba(220, 48, 116, 0)');
+          iCtx.fillStyle = glow;
+          iCtx.fillRect(0, 0, innerWidth, innerHeight);
+        }
+
+        if (outgoingDots.length && transitionProgress < 1) {
+          const outgoingAlpha = 1 - transitionProgress;
+          for (let i = 0; i < outgoingDots.length; i++) {
+            const d = outgoingDots[i];
+            const sz = d.r * 1.8;
+            iCtx.fillStyle = `rgba(255, 132, 194, ${(0.78 * outgoingAlpha).toFixed(3)})`;
+            iCtx.fillRect(d.x - sz * 0.5, d.y - sz * 0.5 - transitionProgress * 16, sz, sz);
+          }
+        } else {
+          outgoingDots = [];
+        }
+
+        const drift = (1 - textAlpha) * 10;
+        for (let i = 0; i < currentDots.length; i++) {
+          const d = currentDots[i];
+          const sz = d.r * (1.75 + 0.35 * textAlpha);
+          iCtx.fillStyle = `rgba(244, 92, 162, ${(0.92 * textAlpha).toFixed(3)})`;
+          iCtx.fillRect(d.x - sz * 0.5, d.y - sz * 0.5 + drift, sz, sz);
+        }
+
+        if (elapsed >= totalDuration) {
+          finishIntro();
+          return;
+        }
+        introRaf = requestAnimationFrame(frame);
+      }
+      introRaf = requestAnimationFrame(frame);
+    }
+
+    function finishIntro() {
+      introActive = false;
+      cancelAnimationFrame(introRaf);
+      introEl.classList.add('hide');
+    }
+
+    const customizationKeys = ['name', 'days', 'intro', 'photoCaption', 'orbitPhrases', 'photos', 'coverPhoto', 'letterTitle', 'letter', 'endingTitle', 'ending', 'signoff'];
+    const customizationForm = document.getElementById('customizationForm');
+    const customizePanel = document.getElementById('customizePanel');
+    const customizeStatus = document.getElementById('customizeStatus');
+    const linkOutput = document.getElementById('linkOutput');
+    const personalizedLink = document.getElementById('personalizedLink');
+    const qrResult = document.getElementById('qrResult');
+    const qrCodeElement = document.getElementById('qrCode');
+    const MAX_LOCAL_IMAGE_BYTES = 10 * 1024 * 1024;
+    let selectedPhotos = [];
+    let selectedCover = null;
+    let refreshCarouselPhotos = () => {};
+
+    const LOCAL_IMAGE_DB = 'noel-local-images';
+    function openLocalImageDb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('Trình duyệt không hỗ trợ lưu ảnh xem trước.'));
+          return;
+        }
+        const request = indexedDB.open(LOCAL_IMAGE_DB, 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('images')) db.createObjectStore('images');
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Không mở được kho ảnh.'));
+      });
+    }
+
+    async function saveLocalImages() {
+      const db = await openLocalImageDb();
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction('images', 'readwrite');
+        transaction.objectStore('images').put({
+          photos: selectedPhotos.map((photo) => photo.file),
+          cover: selectedCover ? selectedCover.file : null
+        }, 'selection');
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error || new Error('Không lưu được ảnh xem trước.'));
+      });
+      db.close();
+    }
+
+    async function clearSavedLocalImages() {
+      const db = await openLocalImageDb();
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction('images', 'readwrite');
+        transaction.objectStore('images').delete('selection');
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error || new Error('Không xóa được ảnh xem trước.'));
+      });
+      db.close();
+    }
+
+    async function restoreSavedLocalImages() {
+      let db;
+      try {
+        db = await openLocalImageDb();
+        const selection = await new Promise((resolve, reject) => {
+          const transaction = db.transaction('images', 'readonly');
+          const request = transaction.objectStore('images').get('selection');
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error('Không đọc được ảnh xem trước.'));
+        });
+        if (!selection) return;
+        selectedPhotos = (selection.photos || []).map((file) => ({
+          file,
+          previewUrl: URL.createObjectURL(file),
+          uploadedUrl: ''
+        }));
+        if (selection.cover) {
+          selectedCover = {
+            file: selection.cover,
+            previewUrl: URL.createObjectURL(selection.cover),
+            uploadedUrl: ''
+          };
+        }
+        renderCustomization(customizationFromForm());
+      } catch (error) {
+        console.warn(error.message);
+      } finally {
+        if (db) db.close();
+      }
+    }
+
+    function normalizeImageUrl(value, label) {
+      if (!value.trim()) throw new Error(`${label}: hãy nhập URL ảnh.`);
+      let url;
+      try {
+        url = new URL(value.trim(), location.href);
+      } catch {
+        throw new Error(`${label}: URL không hợp lệ.`);
+      }
+      if (!['http:', 'https:', 'file:'].includes(url.protocol)) {
+        throw new Error(`${label}: chỉ dùng URL http/https hoặc đường dẫn ảnh tương đối.`);
+      }
+      return url.href;
+    }
+
+    function parsePhotoUrls(value) {
+      const entries = value.split(/\r?\n/).map((entry) => entry.trim()).filter(Boolean);
+      if (!entries.length) throw new Error('Hãy nhập ít nhất một URL ảnh.');
+      return entries.map((entry, index) => normalizeImageUrl(entry, `URL ảnh ${index + 1}`));
+    }
+
+    function applyPhotoSources(photoSources, coverSource) {
+      const sources = photoSources.length ? photoSources : CONFIG.photos;
+      CONFIG.photos = [...sources];
+      document.querySelectorAll('.dyn-photo').forEach((img) => {
+        img.src = CONFIG.photos[Number(img.dataset.idx) % CONFIG.photos.length];
+      });
+      document.querySelectorAll('#mosaicGrid img, #cardsTrack .photo-card img, #orbitLayer .orbit-photo').forEach((img, index) => {
+        const photoIndex = img.hasAttribute('data-photo-idx') ? Number(img.dataset.photoIdx) : index;
+        img.src = CONFIG.photos[photoIndex % CONFIG.photos.length];
+      });
+      const coverPhoto = document.querySelector('.cover-photo');
+      coverPhoto.src = coverSource;
+      coverPhoto.alt = 'Ảnh bìa thiệp';
+      refreshCarouselPhotos(CONFIG.photos);
+    }
+
+    function customizationFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const values = {};
+      customizationKeys.forEach((key) => {
+        values[key] = params.has(key) ? params.get(key) : CUSTOM_DEFAULTS[key];
+      });
+      return values;
+    }
+
+    function fillCustomizationForm(values) {
+      customizationKeys.forEach((key) => {
+        customizationForm.elements.namedItem(key).value = values[key];
+      });
+    }
+
+    function customizationFromForm() {
+      const values = {};
+      customizationKeys.forEach((key) => {
+        values[key] = customizationForm.elements.namedItem(key).value.trim();
+      });
+      return values;
+    }
+
+    function renderCustomization(values) {
+      const publicPhotoUrls = !selectedPhotos.length && values.photos.trim() ? parsePhotoUrls(values.photos) : [];
+      const publicCoverUrl = !selectedCover && values.coverPhoto.trim()
+        ? normalizeImageUrl(values.coverPhoto, 'URL ảnh bìa')
+        : normalizeImageUrl(CUSTOM_DEFAULTS.coverPhoto, 'URL ảnh bìa');
+      const name = values.name.trim().slice(0, 40) || CUSTOM_DEFAULTS.name;
+      const parsedDays = Number(values.days);
+      const days = Number.isSafeInteger(parsedDays) && parsedDays >= 0 && parsedDays <= 9999999
+        ? parsedDays
+        : 0;
+      const replaceTokens = (text) => text.split('{name}').join(name).split('{days}').join(String(days));
+
+      const introMessages = values.intro
+        .split(/\r?\n/)
+        .map((scene) => scene.split('|').map((line) => replaceTokens(line.trim())).filter(Boolean).slice(0, 2))
+        .filter((scene) => scene.length);
+      CONFIG.introMessages = introMessages.length
+        ? introMessages
+        : CUSTOM_DEFAULTS.intro.split(/\r?\n/).map((scene) => scene.split('|').map(replaceTokens));
+      const orbitPhrases = values.orbitPhrases.split(/\r?\n/).map((phrase) => replaceTokens(phrase.trim())).filter(Boolean);
+      CONFIG.phrases = orbitPhrases.length ? orbitPhrases : CUSTOM_DEFAULTS.orbitPhrases.split(/\r?\n/).map(replaceTokens);
+      const photoCaption = replaceTokens(values.photoCaption);
+      CONFIG.captions = Array.from({
+        length: Math.max(1, selectedPhotos.length || publicPhotoUrls.length || CONFIG.photos.length)
+      }, () => photoCaption);
+      applyPhotoSources(
+        selectedPhotos.length ? selectedPhotos.map((photo) => photo.previewUrl) : publicPhotoUrls,
+        selectedCover ? selectedCover.previewUrl : publicCoverUrl
+      );
+
+      document.getElementById('letterTitle').textContent = replaceTokens(values.letterTitle);
+      const letterScroll = document.getElementById('letterScroll');
+      letterScroll.replaceChildren(...values.letter.split(/\r?\n\s*\r?\n/).map((paragraph) => {
+        const element = document.createElement('p');
+        element.textContent = replaceTokens(paragraph.trim());
+        return element;
+      }).filter((paragraph) => paragraph.textContent));
+      document.getElementById('endingDays').textContent = new Intl.NumberFormat('vi-VN').format(days);
+      document.getElementById('endingTitle').textContent = replaceTokens(values.endingTitle);
+      document.getElementById('endingMessage').textContent = replaceTokens(values.ending);
+      document.getElementById('endingSignoff').textContent = replaceTokens(values.signoff);
+      document.querySelectorAll('#cardsTrack .cap').forEach((caption) => {
+        caption.textContent = photoCaption;
+      });
+      document.querySelectorAll('#orbitLayer .orbit-text').forEach((phrase, index) => {
+        phrase.textContent = CONFIG.phrases[index % CONFIG.phrases.length];
+      });
+    }
+
+    document.getElementById('localPhotosInput').addEventListener('change', (event) => {
+      const files = Array.from(event.currentTarget.files || []);
+      if (!files.length) return;
+      if (files.some((file) => !file.type.startsWith('image/'))) {
+        customizeStatus.textContent = 'Chỉ chọn tệp ảnh.';
+        event.currentTarget.value = '';
+        return;
+      }
+      if (files.some((file) => file.size > MAX_LOCAL_IMAGE_BYTES)) {
+        customizeStatus.textContent = 'Mỗi ảnh xem trước phải nhỏ hơn hoặc bằng 10 MB.';
+        event.currentTarget.value = '';
+        return;
+      }
+      const additions = [];
+      try {
+        files.forEach((file) => additions.push({
+          file,
+          previewUrl: URL.createObjectURL(file),
+          uploadedUrl: ''
+        }));
+        selectedPhotos = [...selectedPhotos, ...additions];
+        renderCustomization(customizationFromForm());
+        event.currentTarget.value = '';
+        saveLocalImages().then(() => {
+          customizeStatus.textContent = `Đã lưu ${selectedPhotos.length} ảnh xem trước trên thiết bị này. Ảnh này không đi theo link/QR.`;
+        }).catch((error) => {
+          customizeStatus.textContent = `Đã chọn ảnh nhưng không thể lưu lâu: ${error.message}`;
+        });
+      } catch (error) {
+        additions.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+        selectedPhotos = selectedPhotos.filter((photo) => !additions.includes(photo));
+        customizeStatus.textContent = error.message;
+      }
+    });
+
+    document.getElementById('localCoverInput').addEventListener('change', (event) => {
+      const file = event.currentTarget.files && event.currentTarget.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        customizeStatus.textContent = 'Ảnh bìa phải là tệp ảnh.';
+        event.currentTarget.value = '';
+        return;
+      }
+      if (file.size > MAX_LOCAL_IMAGE_BYTES) {
+        customizeStatus.textContent = 'Ảnh bìa xem trước phải nhỏ hơn hoặc bằng 10 MB.';
+        event.currentTarget.value = '';
+        return;
+      }
+
+      let nextPreviewUrl = '';
+      const previousCover = selectedCover;
+      try {
+        nextPreviewUrl = URL.createObjectURL(file);
+        selectedCover = { file, previewUrl: nextPreviewUrl, uploadedUrl: '' };
+        renderCustomization(customizationFromForm());
+        if (previousCover) URL.revokeObjectURL(previousCover.previewUrl);
+        event.currentTarget.value = '';
+        saveLocalImages().then(() => {
+          customizeStatus.textContent = 'Đã lưu ảnh bìa xem trước trên thiết bị này. Ảnh này không đi theo link/QR.';
+        }).catch((error) => {
+          customizeStatus.textContent = `Đã chọn ảnh bìa nhưng không thể lưu lâu: ${error.message}`;
+        });
+      } catch (error) {
+        selectedCover = previousCover;
+        if (nextPreviewUrl) URL.revokeObjectURL(nextPreviewUrl);
+        customizeStatus.textContent = error.message;
+      }
+    });
+
+    document.getElementById('clearLocalPhotos').addEventListener('click', async () => {
+      selectedPhotos.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
+      selectedPhotos = [];
+      document.getElementById('localPhotosInput').value = '';
+      renderCustomization(customizationFromForm());
+      await saveLocalImages().catch((error) => console.warn(error.message));
+      customizeStatus.textContent = 'Đã bỏ ảnh xem trước; đang dùng URL ảnh album.';
+    });
+
+    document.getElementById('clearLocalCover').addEventListener('click', async () => {
+      if (selectedCover) URL.revokeObjectURL(selectedCover.previewUrl);
+      selectedCover = null;
+      document.getElementById('localCoverInput').value = '';
+      renderCustomization(customizationFromForm());
+      await saveLocalImages().catch((error) => console.warn(error.message));
+      customizeStatus.textContent = 'Đã bỏ ảnh bìa xem trước; đang dùng URL ảnh bìa.';
+    });
+
+    function openCustomizer() {
+      customizePanel.hidden = false;
+      customizationForm.elements.namedItem('name').focus();
+    }
+
+    function renderQrCode(value) {
+      if (typeof QRCode === 'undefined') {
+        throw new Error('Không tải được thư viện QR. Hãy kiểm tra kết nối mạng rồi thử lại.');
+      }
+      qrCodeElement.replaceChildren();
+      new QRCode(qrCodeElement, {
+        text: value,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      qrResult.hidden = false;
+      qrResult.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    document.getElementById('customizeExperience').addEventListener('click', openCustomizer);
+    document.getElementById('closeCustomizer').addEventListener('click', () => {
+      customizePanel.hidden = true;
+    });
+    customizePanel.addEventListener('click', (event) => {
+      if (event.target === customizePanel) customizePanel.hidden = true;
+    });
+    addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !customizePanel.hidden) customizePanel.hidden = true;
+    });
+    customizationForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const values = customizationFromForm();
+      values.name = values.name.slice(0, 40) || CUSTOM_DEFAULTS.name;
+      const parsedDays = Number(values.days);
+      if (!Number.isSafeInteger(parsedDays) || parsedDays < 0 || parsedDays > 9999999) {
+        customizeStatus.textContent = 'Số ngày cần là số nguyên từ 0 đến 9.999.999.';
+        return;
+      }
+
+      try {
+        values.photos = parsePhotoUrls(values.photos).join('\n');
+        values.coverPhoto = normalizeImageUrl(values.coverPhoto, 'URL ảnh bìa');
+      } catch (error) {
+        customizeStatus.textContent = error.message;
+        return;
+      }
+
+      fillCustomizationForm(values);
+      try {
+        renderCustomization(values);
+      } catch (error) {
+        customizeStatus.textContent = error.message;
+        return;
+      }
+
+      const shareUrl = new URL(location.href);
+      customizationKeys.forEach((key) => {
+        if (values[key] === CUSTOM_DEFAULTS[key]) shareUrl.searchParams.delete(key);
+        else shareUrl.searchParams.set(key, values[key]);
+      });
+      shareUrl.searchParams.delete('edit');
+      shareUrl.searchParams.delete('create');
+      shareUrl.searchParams.set('view', '1');
+      personalizedLink.value = shareUrl.href;
+      linkOutput.hidden = false;
+      try {
+        history.replaceState(null, '', shareUrl.href);
+      } catch (error) {
+        customizeStatus.textContent = 'Đã tạo link nhưng không thể cập nhật địa chỉ trang: ' + error.message;
+      }
+      try {
+        renderQrCode(shareUrl.href);
+        customizeStatus.textContent = selectedPhotos.length || selectedCover
+          ? 'Đã tạo link và QR cá nhân. Lưu ý: ảnh chọn từ máy chỉ là xem trước; link dùng URL ảnh trong form.'
+          : 'Đã tạo link và QR cá nhân. Tải QR hoặc sao chép link để gửi cho người ấy.';
+      } catch (error) {
+        qrResult.hidden = true;
+        customizeStatus.textContent = 'Đã tạo link nhưng chưa tạo được QR: ' + error.message;
+      }
+      startIntro();
+    });
+
+    document.getElementById('downloadQr').addEventListener('click', () => {
+      try {
+        const canvas = qrCodeElement.querySelector('canvas');
+        const image = qrCodeElement.querySelector('img');
+        if (canvas) {
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              customizeStatus.textContent = 'Không thể tải mã QR: trình duyệt không tạo được PNG.';
+              return;
+            }
+            const objectUrl = URL.createObjectURL(blob);
+            const downloadLink = document.createElement('a');
+            downloadLink.href = objectUrl;
+            downloadLink.download = 'thiep-yeu-qr.png';
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            downloadLink.remove();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+            customizeStatus.textContent = 'Đã yêu cầu tải mã QR PNG.';
+          }, 'image/png');
+          return;
+        }
+        if (image && image.src) {
+          const downloadLink = document.createElement('a');
+          downloadLink.href = image.src;
+          downloadLink.download = 'thiep-yeu-qr.png';
+          downloadLink.target = '_blank';
+          document.body.appendChild(downloadLink);
+          downloadLink.click();
+          downloadLink.remove();
+          customizeStatus.textContent = 'Đã yêu cầu tải mã QR PNG.';
+          return;
+        }
+        throw new Error('Mã QR chưa sẵn sàng.');
+      } catch (error) {
+        customizeStatus.textContent = 'Không thể tải mã QR: ' + error.message;
+      }
+    });
+
+    document.getElementById('copyPersonalizedLink').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(personalizedLink.value);
+        customizeStatus.textContent = 'Đã sao chép link. Hãy dùng link này để tạo QR.';
+      } catch (error) {
+        personalizedLink.focus();
+        personalizedLink.select();
+        customizeStatus.textContent = 'Không sao chép tự động được; hãy sao chép link đang được chọn.';
+      }
+    });
+
+    const initialCustomization = customizationFromUrl();
+    fillCustomizationForm(initialCustomization);
+    try {
+      renderCustomization(initialCustomization);
+    } catch (error) {
+      customizeStatus.textContent = error.message;
+    }
+    const initialParams = new URLSearchParams(location.search);
+    const hasPersonalizedData = customizationKeys.some((key) => initialParams.has(key));
+    const isCreatorMode = initialParams.get('edit') === '1'
+      || initialParams.get('create') === '1'
+      || (initialParams.get('view') !== '1' && !hasPersonalizedData);
+    if (isCreatorMode) {
+      finishIntro();
+      openCustomizer();
+    } else {
+      startIntro();
+    }
+
+    addEventListener('resize', () => {
+      if (!introActive) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      iCanvas.width = Math.floor(innerWidth * dpr);
+      iCanvas.height = Math.floor(innerHeight * dpr);
+      iCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initIntroCols();
+    });
+
+    document.getElementById('skipIntro').onclick = finishIntro;
+    document.getElementById('replayExperience').addEventListener('click', () => {
+      notebook.classList.remove('open');
+      showStage('stage-book');
+      startIntro();
+    });
+
+    // Tim ảnh
+    const HEART_MASK = [
+      '01100000110','11110001111','11111011111','11111111111',
+      '01111111110','00111111100','00011111000','00001110000','00000100000'
+    ];
+    const mosaicGrid = document.getElementById('mosaicGrid');
+    let pCounter = 0;
+    HEART_MASK.forEach((row) => {
+      [...row].forEach((bit) => {
+        const div = document.createElement('div');
+        if (bit === '1') {
+          div.className = 'mosaic-cell';
+          const img = document.createElement('img');
+          const photoIndex = pCounter++ % CONFIG.photos.length;
+          img.dataset.photoIdx = String(photoIndex);
+          img.src = CONFIG.photos[photoIndex];
+          div.appendChild(img);
+        } else {
+          div.className = 'mosaic-cell mosaic-empty';
+        }
+        mosaicGrid.appendChild(div);
+      });
+    });
+
+    // === ALBUM KÉO LƯỚT ===
+    const albumPhotos = selectedPhotos.length
+      ? selectedPhotos.map((photo) => photo.previewUrl)
+      : CONFIG.photos;
+    const cardsTrack = document.getElementById('cardsTrack');
+    const dotsEl = document.getElementById('carouselDots');
+    const counterEl = document.getElementById('carouselCounter');
+    const carouselStage = document.getElementById('carouselStage');
+
+    let cIdx = 0, dragOffsetPx = 0, isDraggingCard = false, startPointerX = 0, movedDistance = 0;
+
+    let cardEls = [];
+
+    function buildCarouselCards(photoSources) {
+      cardsTrack.replaceChildren();
+      dotsEl.replaceChildren();
+      dotsEl.hidden = photoSources.length > 12;
+
+      return photoSources.map((src, idx) => {
+        const card = document.createElement('div');
+        card.className = 'photo-card';
+        card.innerHTML = `
+          <img src="${src}" alt="Ảnh ${idx + 1}" data-photo-idx="${idx}">
+          <div class="cap">${CONFIG.captions[idx] || 'For You'}</div>
+          <button class="cta-mini" type="button">Tiếp tục → 360°</button>
+        `;
+        card.querySelector('.cta-mini').addEventListener('click', (e) => {
+          e.stopPropagation();
+          showStage('stage-orbit');
+        });
+        cardsTrack.appendChild(card);
+
+        if (photoSources.length <= 12) {
+          const dot = document.createElement('span');
+          dot.className = 'dot';
+          dotsEl.appendChild(dot);
+        }
+        return card;
+      });
+    }
+
+    function layoutCards(extraOffset = 0) {
+      const n = cardEls.length;
+      const spacing = Math.min(innerWidth * 0.27, 275);
+      const dragShift = extraOffset / spacing;
+
+      cardEls.forEach((card, i) => {
+        let rel = i - cIdx;
+        if (rel > n / 2) rel -= n;
+        if (rel < -n / 2) rel += n;
+        const pos = rel + dragShift;
+        const absPos = Math.abs(pos);
+
+        const translateX = pos * spacing;
+        const scale = absPos < 0.5
+          ? 1.04 - absPos * 0.28
+          : Math.max(0.7, 0.88 - (absPos - 1) * 0.14);
+        const rotateY = Math.max(-18, Math.min(18, -pos * 9));
+        const opacity = absPos > 2.2 ? 0 : Math.max(0.22, 1 - absPos * 0.34);
+        const zIndex = Math.round(30 - absPos * 10);
+
+        card.classList.toggle('pos-0', Math.round(rel) === 0 && Math.abs(dragShift) < 0.25);
+        card.style.zIndex = String(zIndex);
+        card.style.opacity = opacity.toFixed(3);
+        card.style.filter = absPos < 0.45 ? 'brightness(1)' : 'brightness(0.62)';
+        card.style.transform = `translate3d(${translateX.toFixed(1)}px, 0, 0) scale(${scale.toFixed(3)}) perspective(900px) rotateY(${rotateY.toFixed(1)}deg)`;
+      });
+
+      [...dotsEl.children].forEach((d, idx) => d.classList.toggle('active', idx === cIdx));
+      counterEl.textContent = `${cIdx + 1} / ${n}`;
+    }
+    cardEls = buildCarouselCards(albumPhotos);
+
+    refreshCarouselPhotos = (photoSources) => {
+      cardEls = buildCarouselCards(photoSources);
+      cIdx = 0;
+      dragOffsetPx = 0;
+      layoutCards(0);
+    };
+    layoutCards(0);
+    restoreSavedLocalImages();
+
+    function stepCard(delta) {
+      const n = cardEls.length;
+      cIdx = (cIdx + delta + n) % n;
+      dragOffsetPx = 0;
+      layoutCards(0);
+    }
+
+    document.getElementById('prevCard').onclick = (e) => { e.stopPropagation(); stepCard(-1); };
+    document.getElementById('nextCard').onclick = (e) => { e.stopPropagation(); stepCard(1); };
+
+    carouselStage.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.arrow-btn') || e.target.closest('.cta-mini')) return;
+      isDraggingCard = true; startPointerX = e.clientX; movedDistance = 0; dragOffsetPx = 0;
+      carouselStage.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDraggingCard) return;
+      dragOffsetPx = e.clientX - startPointerX;
+      movedDistance = Math.abs(dragOffsetPx);
+      layoutCards(dragOffsetPx);
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!isDraggingCard) return;
+      isDraggingCard = false; carouselStage.classList.remove('dragging');
+      if (dragOffsetPx < -60) stepCard(1);
+      else if (dragOffsetPx > 60) stepCard(-1);
+      else {
+        dragOffsetPx = 0; layoutCards(0);
+        if (movedDistance < 8) {
+          const clicked = e.target.closest('.photo-card');
+          if (clicked) { const idx = cardEls.indexOf(clicked); if (idx !== -1 && idx !== cIdx) { cIdx = idx; layoutCards(0); } }
+        }
+      }
+    });
+
+    // === 360° (DÙNG ẢNH ALBUM) ===
+    const orbitPhotos = CONFIG.photos;
+
+    const oCanvas = document.getElementById('orbitCanvas');
+    const oCtx = oCanvas.getContext('2d');
+    const orbitLayer = document.getElementById('orbitLayer');
+    orbitLayer.innerHTML = '';
+
+    let yaw = 0, dragging = false, lastX = 0;
+    const heartPts = Array.from({ length: 2400 }, () => {
+      const t = Math.random() * Math.PI * 2;
+      const s = Math.pow(Math.random(), 0.24);
+      return {
+        x: 16 * Math.pow(Math.sin(t), 3) * s,
+        y: -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s,
+        z: (Math.random() - 0.5) * 11 * s
+      };
+    });
+
+    const stars = Array.from({ length: 6 }, (_, i) => ({
+      x: Math.random() * 1200,
+      y: Math.random() * 500,
+      len: 38 + (i % 3) * 18,
+      speed: 2.2 + (i % 2) * 1.1
+    }));
+
+    const ORBIT_SLOTS = Math.max(10, orbitPhotos.length);
+    const orbitEls = [];
+
+    for (let i = 0; i < ORBIT_SLOTS; i++) {
+      const baseAngle = (i / ORBIT_SLOTS) * Math.PI * 2;
+      const yBand = ((i % 3) - 1) * 0.23;
+
+      const img = document.createElement('img');
+      img.className = 'orbit-item orbit-photo';
+      img.src = orbitPhotos[i % orbitPhotos.length];
+      img.alt = `Ảnh 360 ${(i % orbitPhotos.length) + 1}`;
+      img.dataset.photoIdx = String(i % orbitPhotos.length);
+      orbitLayer.appendChild(img);
+      orbitEls.push({
+        el: img,
+        a0: baseAngle,
+        yNorm: yBand,
+        rScale: i % 2 === 0 ? 1.04 : 0.86,
+        isPhoto: true
+      });
+
+      const txt = document.createElement('div');
+      txt.className = 'orbit-item orbit-text';
+      txt.textContent = CONFIG.phrases[i % CONFIG.phrases.length];
+      orbitLayer.appendChild(txt);
+      orbitEls.push({
+        el: txt,
+        a0: baseAngle + Math.PI / ORBIT_SLOTS,
+        yNorm: -yBand * 0.85,
+        rScale: i % 2 === 0 ? 0.94 : 1.08,
+        isPhoto: false
+      });
+    }
+
+    oCanvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
+    addEventListener('pointerup', () => (dragging = false));
+    addEventListener('pointermove', (e) => {
+      if (dragging) {
+        yaw += (e.clientX - lastX) * 0.005;
+        lastX = e.clientX;
+      }
+    });
+
+    function loopOrbit(ts) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = innerWidth;
+      const h = innerHeight;
+      if (oCanvas.width !== Math.floor(w * dpr) || oCanvas.height !== Math.floor(h * dpr)) {
+        oCanvas.width = Math.floor(w * dpr);
+        oCanvas.height = Math.floor(h * dpr);
+      }
+      oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (!dragging) yaw += CONFIG.autoSpinSpeed;
+      oCtx.clearRect(0, 0, w, h);
+
+      oCtx.strokeStyle = 'rgba(255, 225, 242, 0.45)';
+      oCtx.lineWidth = 1.2;
+      stars.forEach((st) => {
+        st.x -= st.speed * 1.4;
+        st.y += st.speed * 0.55;
+        if (st.x < -120 || st.y > h + 80) {
+          st.x = w + Math.random() * 260;
+          st.y = Math.random() * (h * 0.45);
+        }
+        oCtx.beginPath();
+        oCtx.moveTo(st.x, st.y);
+        oCtx.lineTo(st.x + st.len, st.y - st.len * 0.38);
+        oCtx.stroke();
+      });
+
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const beat = 1 + 0.045 * Math.sin(ts * 0.0022);
+      const sc0 = Math.min(w, h) * 0.0105 * beat;
+
+      for (let i = 0; i < heartPts.length; i++) {
+        const p = heartPts[i];
+        const x1 = p.x * cosY - p.z * sinY, z1 = p.x * sinY + p.z * cosY;
+        const sc = 520 / (520 + z1 * 18);
+        oCtx.fillStyle = `hsla(338, 92%, ${Math.max(48, Math.min(78, 62 + (z1 + 6) * 2.5))}%, 0.84)`;
+        oCtx.fillRect(w * 0.5 + x1 * sc0 * sc, h * 0.5 + p.y * sc0 * sc, 2.2 * sc, 2.2 * sc);
+      }
+
+      const rx = Math.min(w * 0.42, 540);
+      const rz = 260;
+
+      orbitEls.forEach((it) => {
+        const ang = it.a0 + yaw;
+        const x = Math.cos(ang) * rx * it.rScale;
+        const z = Math.sin(ang) * rz;
+        const depth = (z + rz) / (rz * 2);
+        const y = it.yNorm * h * 0.52 + Math.sin(ang * 2) * 14;
+        const scale = (it.isPhoto ? 0.62 : 0.68) + depth * 0.42;
+
+        it.el.style.opacity = (0.28 + depth * 0.72).toFixed(2);
+        it.el.style.zIndex = String(Math.round(depth * 20) + 5);
+        it.el.style.transform = `translate(-50%, -50%) translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(2)})`;
+      });
+
+      requestAnimationFrame(loopOrbit);
+    }
+    requestAnimationFrame(loopOrbit);
+  </script>
+</body>
+</html>
